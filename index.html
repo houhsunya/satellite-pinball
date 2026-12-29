@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>衛星入軌</title>
+<meta name="claude:search" content="衛星火箭主題的立體彈珠台小遊戲：用 10 顆燃料珠分回合押注，每回合連續發射 8 顆衛星進軌道，點亮推進與通訊燈號得分並記錄排行。">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#050915;color:#e8f1ff;font-family:system-ui,"Noto Sans TC",sans-serif}
+main{height:100vh;height:100dvh;max-width:520px;margin:0 auto;display:flex;flex-direction:column;gap:4px;padding:6px 8px calc(8px + env(safe-area-inset-bottom))}
+button,input{font:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<style>
+header{display:flex;justify-content:space-between;align-items:center;gap:6px}
+h1{font-size:17px;white-space:nowrap;margin:0;letter-spacing:.06em;text-shadow:0 0 10px #4fc3ff}
+header button{font-size:12px;padding:3px 8px;margin-left:3px;white-space:nowrap;border-radius:14px;border:1px solid #3d5a8a;background:#0f1a33;color:#cfe2ff}
+.sys{display:flex;justify-content:center;align-items:center;gap:5px;font-size:11px}
+.sys i{font-style:normal;width:19px;height:19px;border-radius:50%;display:grid;place-items:center;border:1.5px solid;font-size:10px}
+.r{color:#ff6b7d}.g{color:#3fe0b0}
+.r i.on{background:#ff6b7d;border-color:#ff6b7d;color:#fff;box-shadow:0 0 8px #ff6b7d}
+.g i.on{background:#3fe0b0;border-color:#3fe0b0;color:#03251b;box-shadow:0 0 8px #3fe0b0}
+.info{display:flex;gap:6px}
+.stat{border:1px solid #2c4270;border-radius:10px;background:linear-gradient(#111d3d,#0a1228);padding:3px 7px;display:flex;flex-direction:column;align-items:center;gap:2px}
+.stat small{font-size:10px;color:#90a7d0;line-height:1.2}
+.stat.f{flex:1.25}.stat.s{flex:1.35}.stat.t{flex:.8;border-color:#6b5a2a}
+.pips{display:flex;gap:2px;height:16px;align-items:center}
+.pips i{width:7px;height:14px;border-radius:4px;background:#1c2748}
+.pips i.on{background:linear-gradient(#ffe9a3,#f08a2c);box-shadow:0 0 5px #ffb445}
+.sats{display:flex;gap:1px;height:16px;align-items:center}
+.sats svg{width:16px;height:12px;opacity:.18;filter:grayscale(1)}
+.sats svg.on{opacity:1;filter:drop-shadow(0 0 3px #4fc3ff)}
+#total{font:800 17px/16px ui-monospace,Menlo,monospace;color:#ffd66b;text-shadow:0 0 8px #ffb445}
+#stage{flex:1;min-height:0;position:relative;touch-action:none}
+#stage canvas{position:absolute;inset:0;width:100%;height:100%}
+#msg{height:18px;text-align:center;font-size:13px;font-weight:700;color:#ffd66b;white-space:nowrap;overflow:hidden}
+.bar{height:6px;background:#17233f;border-radius:3px;overflow:hidden;flex:none}
+.bar b{display:block;height:100%;width:0;background:linear-gradient(90deg,#4fc3ff,#ffd66b,#ff7a45)}
+.betrow{flex:none;display:flex;gap:6px;height:38px;align-items:stretch}
+.betrow button{width:56px;border:1px solid #3d5a8a;border-radius:10px;background:#14244a;color:#fff;font-size:20px}
+.betrow button:disabled{opacity:.25}
+#mult{flex:1;display:grid;place-items:center;border:1px solid #6b5a2a;border-radius:10px;background:#1c1a14;font-size:14px}
+.betrow button[hidden]{display:none}
+#modeBtn{border-color:#8a7430;color:#ffd66b}
+.tabs{display:flex;gap:6px;margin-top:8px}.tabs button{flex:1;padding:5px;border-radius:8px;border:1px solid #46649a;background:none;color:#cfe2ff}.tabs button.on{background:#3f9fe8;color:#04122b;font-weight:700}
+#mult b{font-size:19px;color:#ffd66b}
+#shoot,.card button.main{flex:none;border:0;border-radius:12px;font-weight:700;color:#04122b;background:linear-gradient(#a9e6ff,#3f9fe8);touch-action:none;user-select:none;-webkit-user-select:none}
+#shoot{height:48px;font-size:16px}
+#shoot.cancel{background:#59627a;color:#fff}
+.over{position:fixed;inset:0;background:#03060fb8;display:grid;place-items:center;padding:16px;z-index:2}
+.over[hidden]{display:none}
+.card{width:min(100%,340px);max-height:92%;overflow:auto;background:#0e1830;border:1px solid #46649a;border-radius:16px;padding:14px;font-size:14px;line-height:1.7}
+.card h2{margin:0 0 8px;font-size:17px;text-align:center}
+.card label{display:flex;gap:8px;align-items:center}
+.card input{flex:1;min-width:0;padding:6px 8px;border-radius:8px;border:1px solid #46649a;background:#071022;color:#fff;font-size:16px}
+.card table{width:100%;border-collapse:collapse;margin-top:8px;font-size:12px}.card td:last-child{white-space:nowrap}.card td,.card th{padding:2px 3px;text-align:left}.card tr.me{background:#3f9fe844;font-weight:700}
+.card button.main{width:100%;margin-top:10px;padding:10px;font-size:15px}
+.card button.sub{width:100%;margin-top:8px;padding:8px;border-radius:10px;border:1px solid #46649a;background:none;color:#cfe2ff}
+</style>
+<header><h1>衛星入軌</h1><span><button id="modeBtn"></button><button id="resetBtn">重來</button><button id="rankBtn">排行</button><button id="helpBtn">規則</button></span></header>
+<div class="sys r" id="red"></div>
+<div class="sys g" id="green"></div>
+<div class="info"><div class="stat f"><div class="pips" id="fuel" role="img"></div><small><span id="fuelT">剩餘燃料珠</span> <span id="fuelN"></span></small></div><div class="stat s"><div class="sats" id="balls" role="img"></div><small>剩餘衛星 <span id="ballsN"></span></small></div><div class="stat t"><div id="total"></div><small>★ 總分</small></div></div>
+<div id="stage"><canvas id="c"></canvas></div>
+<div id="msg" aria-live="polite"></div>
+<div class="bar"><b id="power"></b></div>
+<div class="betrow"><button id="minus" aria-label="少投一顆">−</button><div id="mult"></div><button id="plus" aria-label="多投一顆">＋</button></div>
+<button id="shoot"></button>
+</main>
+<div class="over" id="over" hidden><div class="card"><h2 id="ovTitle"></h2><div id="ovBody"></div><button class="main" id="ovBtn"></button><button class="sub" id="ovAlt">取消</button></div></div>
+<script src="firebase-config.js"></script>
+<script>
+// 讓遊戲用 Firebase 當排行資料庫
+window.fbReady = new Promise(r => window.fbDone = r);
+window.claude = {use: n => window.fbReady.then(x => x && x[n])};
+</script>
+<script type="module">
+try {
+  const cfg = window.FIREBASE_CONFIG;
+  if (!cfg || !cfg.projectId) throw new Error('尚未填入 firebase-config.js');
+  const base = 'https://www.gstatic.com/firebasejs/13.5.1/';
+  const [A, U, F] = await Promise.all(['app', 'auth', 'firestore'].map(n => import(base + 'firebase-' + n + '.js')));
+  const app = A.initializeApp(cfg), store = F.getFirestore(app);
+  const {user} = await U.signInAnonymously(U.getAuth(app));
+  window.fbDone({
+    user: {id: async () => user.uid},
+    db: {
+      doc: p => ({
+        get: async () => { const s = await F.getDoc(F.doc(store, p)); return {exists: s.exists(), data: () => s.data(), metadata: s.metadata}; },
+        set: v => F.setDoc(F.doc(store, p), v)
+      }),
+      collection: c => ({get: () => F.getDocs(F.collection(store, c))})
+    }
+  });
+} catch (e) { console.warn(e); window.fbDone(null); }
+</script>
+<script>
+const BALLS = 8, FUEL = 10;
+const PAYOUT = {5: 2, 6: 5, 7: 15, 8: 50};
+const STACK = {2: 1, 3: 5, 4: 15, 5: 40, 6: 80, 7: 150, 8: 300};
+const LUCKY_LANES = 3, LUCKY_BONUS = 10;
+const TARGETS = [1, 2, 3, 4, 5, 6, 7, 8, 10, 12];   // 闖關模式各關目標分數
+const CFG = {"rows":6,"n":7,"gx":73.723,"y0":141.786,"gy":37.214,"v0":12.956,"dv":4.541,"kl":[300],"kw":21.6,"e":0.604,"jit":1.256,"wall":0.756};
+const W = 440, H = 560, R = 8, G = 0.22, LANE_X = 410, SW = LANE_X / 16, DIV_TOP = 450;
+function build(c) {
+  const pegs = [], walls = [[LANE_X, 220, LANE_X, H]], mid = LANE_X / 2;
+  for (let row = 0; row < c.rows; row++) {
+    const count = c.n - row % 2;
+    for (let k = 0; k < count; k++) {
+      const x = mid + (k - (count - 1) / 2) * c.gx;
+      if (x > 16 && x < LANE_X - 16) pegs.push([x, c.y0 + row * c.gy]);
+    }
+  }
+  for (let i = 1; i < 16; i++) walls.push([i * SW, DIV_TOP, i * SW, H]);
+  for (const y of c.kl) walls.push([0, y, c.kw, y + c.kw], [LANE_X, y, LANE_X - c.kw, y + c.kw]);
+  return {pegs, walls};
+}
+function newBall(c, power) { return {x: 425, y: 540, vx: (Math.random() - .5) * .1, vy: -(c.v0 + power * c.dv + Math.random() * .3), slow: 0}; }
+function hitSegment(b, x1, y1, x2, y2, rad, e) {
+  const dx = x2 - x1, dy = y2 - y1, len = dx * dx + dy * dy;
+  const t = len ? Math.max(0, Math.min(1, ((b.x - x1) * dx + (b.y - y1) * dy) / len)) : 0;
+  const px = b.x - x1 - t * dx, py = b.y - y1 - t * dy, min = R + rad, q = px * px + py * py;
+  if (q >= min * min || !q) return false;
+  const d = Math.sqrt(q), nx = px / d, ny = py / d, v = b.vx * nx + b.vy * ny;
+  b.x += nx * (min - d); b.y += ny * (min - d);
+  if (v < 0) { b.vx -= (1 + e) * v * nx; b.vy -= (1 + e) * v * ny; }
+  return true;
+}
+// 前進一個畫面；回傳 -1 = 還在飛、-2 = 力道不足滾回、0~15 = 進哪一道
+function advance(b, c, t, onPeg) {
+  for (let s = 0; s < 6; s++) {
+    const dt = 1 / 6;
+    b.vy += G * dt; b.x += b.vx * dt; b.y += b.vy * dt;
+    if (b.y < 220) {
+      const dx = b.x - 220, dy = b.y - 220, q = dx * dx + dy * dy, lim = 220 - R;
+      if (q > lim * lim) {
+        const d = Math.sqrt(q), nx = dx / d, ny = dy / d, v = b.vx * nx + b.vy * ny;
+        b.x = 220 + nx * lim; b.y = 220 + ny * lim;
+        if (v > 0) { b.vx -= v * nx; b.vy -= v * ny; }
+      }
+    }
+    if (b.x < R) { b.x = R; b.vx = Math.abs(b.vx) * c.wall; }
+    if (b.x > W - R) { b.x = W - R; b.vx = -Math.abs(b.vx) * .6; }
+    if (b.x > LANE_X - 30 || b.y > DIV_TOP - 20) for (const w of t.walls) hitSegment(b, w[0], w[1], w[2], w[3], 2, .5);
+    else for (let i = 0; i < t.walls.length; i++) { const w = t.walls[i]; if (w[1] < DIV_TOP) hitSegment(b, w[0], w[1], w[2], w[3], 2, .5); }
+    for (let i = 0; i < t.pegs.length; i++) {
+      const p = t.pegs[i];
+      if (Math.abs(b.x - p[0]) < 13 && Math.abs(b.y - p[1]) < 13 && hitSegment(b, p[0], p[1], p[0], p[1], 4, c.e)) {
+        b.vx += (Math.random() - .5) * c.jit; if (onPeg) onPeg(i);
+      }
+    }
+    if (b.x < LANE_X && b.y > DIV_TOP + 16) return Math.max(0, Math.min(15, Math.floor(b.x / SW)));
+  }
+  if (b.x > LANE_X + 2 && b.y >= 539 && b.vy > 0) return -2;
+  if (b.y > H) b.y = 540;
+  if (b.vx * b.vx + b.vy * b.vy < .25 && ++b.slow > 40) { b.vx += (Math.random() - .5) * 4; b.vy -= 2; b.slow = 0; }
+  return -1;
+}
+
+const $ = id => document.getElementById(id), cv = $('c'), ctx = cv.getContext('2d');
+const sum = a => a.reduce((x, y) => x + y, 0);
+const slot = i => ({color: i % 2 ? 'green' : 'red', n: Math.floor(i / 2)});
+const lit = c => S[c].filter(Boolean).length;
+const T = build(CFG), glow = T.pegs.map(() => 0);
+let S, flying = [], rolling = [], sparks = [], holding = false, cancelled = false, charge = 0, dir = 1, pressY = 0, cool = 0, now = 0;
+
+// ---------- 儲存 ----------
+function read(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }
+function write(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+let name = String(read('orbit-name', ''));
+let mode = read('orbit-mode', 'bet') === 'stage' ? 'stage' : 'bet';
+
+// ---------- 遊戲流程 ----------
+function newRound(round, fuel, total, carry = 0) {
+  S = {v: 5, mode, round, fuel, total, mult: 1, launched: 0, landed: 0, done: false, over: false,
+    red: Array(8).fill(false), green: Array(8).fill(false), count: Array(16).fill(0), lucky: [], luckyWin: 0};
+  const k = Math.max(1 + Math.floor(Math.random() * 4), carry);      // 紅、綠開局亮燈數量相同
+  for (const c of ['red', 'green']) { let n = k; while (n) { const i = Math.floor(Math.random() * 8); if (!S[c][i]) { S[c][i] = true; n--; } } }
+  while (S.lucky.length < LUCKY_LANES) { const i = Math.floor(Math.random() * 16); if (!S.lucky.includes(i)) S.lucky.push(i); }
+  flying = []; rolling = []; holding = false; charge = 0;
+  $('msg').textContent = mode === 'stage' ? `第 ${round} 關：拿到 ${TARGETS[round - 1]} 分就過關` : '發射第一顆之前，都可以加投燃料珠';
+  ui();
+}
+function newGame() { sparks = []; newRound(1, FUEL, 0); }
+function switchMode() { mode = mode === 'stage' ? 'bet' : 'stage'; write('orbit-mode', mode); newGame(); }
+function ui() {
+  for (const [c, t] of [['red', '推進'], ['green', '通訊']])
+    $(c).innerHTML = t + S[c].map((on, i) => `<i class="${on ? 'on' : ''}">${i + 1}</i>`).join('');
+  const locked = S.launched > 0 || S.done;
+  const stage = S.mode === 'stage', cleared = S.round - (S.done && S.passed ? 0 : 1);
+  const fuelLeft = stage ? cleared : S.fuel - (locked ? S.mult : 0), satLeft = BALLS - S.launched;
+  $('fuel').innerHTML = Array.from({length: FUEL}, (_, i) => `<i class="${i < fuelLeft ? 'on' : ''}"></i>`).join('');
+  $('balls').innerHTML = Array.from({length: BALLS}, (_, i) => `<svg class="${i < satLeft ? 'on' : ''}" viewBox="0 0 16 12"><path fill="#3b7cf0" d="M0 3h4v6H0zM12 3h4v6h-4z"/><path stroke="#c9d6ea" d="M4 6h8"/><circle cx="8" cy="6" r="3.3" fill="#eef4ff"/></svg>`).join('');
+  $('fuelT').textContent = stage ? '已過關' : '剩餘燃料珠'; $('fuelN').textContent = stage ? `${cleared}／${TARGETS.length}` : fuelLeft;
+  $('modeBtn').textContent = stage ? '闖關 ⇄' : '押注 ⇄'; $('ballsN').textContent = satLeft;
+  $('fuel').setAttribute('aria-label', stage ? `已過 ${cleared} 關` : `剩 ${fuelLeft} 顆燃料珠`); $('balls').setAttribute('aria-label', `剩 ${satLeft} 顆衛星`);
+  $('total').textContent = S.total;
+  $('mult').innerHTML = stage ? `<span>第 <b>${S.round}</b> 關　本關 <b>${points()}</b>／目標 <b>${TARGETS[S.round - 1]}</b> 分</span>` : `<span>本回合投入 <b>${S.mult}</b> 顆，得分 <b>×${S.mult}</b></span>`;
+  $('minus').hidden = $('plus').hidden = stage;
+  $('minus').disabled = locked || S.mult <= 1; $('plus').disabled = locked || S.mult >= S.fuel;
+  if (!cancelled) $('shoot').textContent = S.over ? '再玩一局' : S.done ? (stage ? '下一關' : '下一回合') : S.launched >= BALLS ? '等待衛星入軌…' : '按住蓄力，放開發射';
+}
+const lightPts = () => (PAYOUT[lit('red')] || 0) + (PAYOUT[lit('green')] || 0);
+const stackPts = () => S.count.reduce((a, k) => a + (STACK[k] || 0), 0);
+const points = () => lightPts() + stackPts() + S.luckyWin;
+const stamp = () => { const d = new Date(), z = n => String(n).padStart(2, '0'); return `${d.getFullYear()}/${z(d.getMonth() + 1)}/${z(d.getDate())}`; };
+function endStage() {
+  const win = points(), goal = TARGETS[S.round - 1];
+  S.total += win; S.done = true; S.passed = win >= goal; S.over = !S.passed || S.round === TARGETS.length;
+  const level = S.round - (S.passed ? 0 : 1);
+  pop(!S.passed ? '任務結束' : S.over ? '全部過關！' : '過關！');
+  $('msg').textContent = S.passed ? `拿到 ${win} 分，達成目標 ${goal}` : `拿到 ${win} 分，差 ${goal - win} 分`;
+  if (S.over) {
+    const id = Date.now();
+    write('orbit-rank-stage', bestStage([...read('orbit-rank-stage', []), {id, level, score: S.total, date: stamp()}]));
+    sync(); setTimeout(() => { if (S.over) showRank(id); }, 1600);
+  }
+}
+function endRound() {
+  if (S.mode === 'stage') return endStage();
+  const light = lightPts(), stack = stackPts();
+  const base = points(), win = base * S.mult;
+  S.total += win; S.done = true; S.over = S.fuel - S.mult <= 0;
+  pop(`本回合 ${win} 分`);
+  $('msg').textContent = `(燈 ${light}＋堆疊 ${stack}＋窗口 ${S.luckyWin}) × ${S.mult} = ${win}`;
+  if (S.over) {
+    const id = Date.now(), d = new Date(), z = n => String(n).padStart(2, '0');
+    write('orbit-rank2', read('orbit-rank2', []).concat({id, score: S.total, date: `${d.getFullYear()}/${z(d.getMonth() + 1)}/${z(d.getDate())}`}).sort((a, b) => b.score - a.score).slice(0, 10));
+    sync();
+    setTimeout(() => { if (S.over) showRank(id); }, 1600);
+  }
+}
+function land(b, i) {
+  const s = slot(i), label = (s.color === 'red' ? '推進 ' : '通訊 ') + (s.n + 1);
+  S[s.color][s.n] = true; const n = ++S.count[i]; S.landed++; if (b.first) S.firstDone = true;
+  rolling.push({lane: i, k: n - 1, y: b.y, vy: Math.max(1, b.vy * .3), done: false});
+  burst(i * SW + SW / 2, DIV_TOP + 20, s.color === 'red' ? '#ff6b7d' : '#3fe0b0', 20);
+  let msg = n > 1 ? `${label} 軌道累積 ${n} 顆！` : `${label} 入軌成功`;
+  if (b.first && S.lucky.includes(i)) { S.luckyWin = LUCKY_BONUS; msg = `命中發射窗口！+${LUCKY_BONUS}`; burst(i * SW + SW / 2, DIV_TOP, '#ffd66b', 70); }
+  $('msg').textContent = msg; pop(msg); ui();
+}
+
+// ---------- 視窗 ----------
+function overlay(title, html, btn, action, alt) {
+  $('ovTitle').textContent = title; $('ovBody').innerHTML = html; $('ovBtn').textContent = btn;
+  $('ovBtn').onclick = () => { $('over').hidden = true; action && action(); };
+  $('ovAlt').hidden = !alt; $('ovAlt').onclick = () => $('over').hidden = true;
+  $('over').hidden = false;
+}
+// 共用排行：每位玩家一份文件 players/{id} = {name, records}
+let db = null, me = null, queue = Promise.resolve();
+const ready = (async () => {
+  try {
+    const [d, u] = await Promise.all([window.claude?.use?.('db'), window.claude?.use?.('user')]);
+    const id = await u?.id?.();
+    if (d && id) { db = d; me = id; }
+  } catch {}
+})();
+const best = a => [...new Map(a.map(r => [r.id, r])).values()].sort((x, y) => y.score - x.score).slice(0, 1);
+const byStage = (x, y) => y.level - x.level || y.score - x.score;
+const bestStage = a => [...new Map(a.map(r => [r.id, r])).values()].sort(byStage).slice(0, 1);
+function sync() {   // 一次只寫一筆
+  return queue = queue.then(async () => {
+    await ready; if (!db) return true;
+    const ref = db.doc('players/' + me), snap = await ref.get();
+    if (!snap.exists && snap.metadata?.fromCache) return false;
+    const old = snap.exists ? snap.data() : {};
+    if (!name && old.name) { name = String(old.name); write('orbit-name', name); }
+    const records = best([...(old.records || []), ...read('orbit-rank2', [])]);
+    const stages = bestStage([...(old.stages || []), ...read('orbit-rank-stage', [])]);
+    const next = {name, records, stages};
+    if ((records.length || stages.length) && JSON.stringify(next) !== JSON.stringify({name: old.name, records: old.records, stages: old.stages})) await ref.set(next);
+    return true;
+  }).catch(() => false);
+}
+function when(r) {   // 紀錄的 id 就是結束當下的時間戳，舊紀錄也算得出時間
+  if (!(r.id > 1e12)) return String(r.date || '');
+  const d = new Date(r.id), z = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}/${z(d.getMonth() + 1)}/${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}`;
+}
+function showRank(mine, view = mode) {
+  const stage = view === 'stage', field = stage ? 'stages' : 'records', key = stage ? 'orbit-rank-stage' : 'orbit-rank2';
+  overlay('任務排行榜', '<label>名字<input id="nameIn" maxlength="10" placeholder="輸入你的名字"></label><div class="tabs"><button id="tabBet">押注模式</button><button id="tabStage">闖關模式</button></div><table id="tbl"></table><small id="note">讀取中…</small>', '完成');
+  const input = $('nameIn'), t = $('tbl'), note = $('note'); input.value = name;
+  let others = [];
+  $(stage ? 'tabStage' : 'tabBet').className = 'on';
+  $('tabBet').onclick = () => showRank(mine, 'bet'); $('tabStage').onclick = () => showRank(mine, 'stage');
+  const render = () => {
+    const local = (stage ? bestStage : best)(read(key, [])), mineRows = local.map(r => ({...r, me: true}));
+    const rows = [...new Map([...others, ...mineRows].map(r => [(r.me ? 'me' : r.who) + ':' + r.id, r])).values()].sort(stage ? byStage : (a, b) => b.score - a.score).slice(0, 20);
+    t.textContent = '';
+    if (!rows.length) { t.insertRow().insertCell().textContent = '還沒有紀錄，先玩一局吧。'; return; }
+    const head = t.insertRow(); for (const h of ['#', '名字', ...(stage ? ['過關'] : []), '總分', '時間']) head.appendChild(document.createElement('th')).textContent = h;
+    rows.forEach((r, i) => { const tr = t.insertRow(); if (r.me) tr.className = 'me';
+      for (const v of [i + 1, (r.me ? name : String(r.name || '').slice(0, 10)) || '未命名', ...(stage ? [Number(r.level) || 0] : []), Number(r.score) || 0, when(r)]) tr.insertCell().textContent = v; });
+  };
+  const save = async () => { const ok = await sync(); if (!ok) note.textContent = '無法上傳成績，可能沒有寫入權限。紀錄仍保存在這台裝置。'; return ok; };
+  input.oninput = () => { name = input.value.trim(); write('orbit-name', name); render(); };
+  input.onchange = save;
+  $('ovBtn').onclick = () => { $('over').hidden = true; sync(); };
+  render();
+  (async () => {
+    await ready;
+    if (!db) { note.textContent = '連不到共用排行，先顯示這台裝置的紀錄'; return; }
+    const ok = await save();
+    if (!input.value && name) input.value = name;
+    try {
+      const snap = await db.collection('players').get();
+      others = snap.docs.flatMap(d => { const p = d.data(); return (p[field] || []).map(r => ({...r, name: p.name, who: d.id, me: d.id === me})); });
+      if (ok) note.textContent = '所有玩家的排行，每人只留最高分。';
+    } catch { note.textContent = '讀不到共用排行，先顯示這台裝置的紀錄。'; }
+    if (t.isConnected) render();
+  })();
+}
+
+// ---------- 立體投影 ----------
+const EL = 58 * Math.PI / 180, SE = Math.sin(EL), CE = Math.cos(EL), DIST = 1250;
+let F = 1, CX = 0, CY = 0, VW = 0, VH = 0, DPR = 1, board;
+function P(x, y, h = 0) {
+  const X = x - 220, Y = y - 280, s = F / (DIST - Y * CE - h * SE);
+  return [CX + X * s, CY + (Y * SE - h * CE) * s, s];
+}
+const rim = [[0, H]];
+for (let i = 0; i <= 40; i++) { const a = Math.PI + i * Math.PI / 40; rim.push([220 + Math.cos(a) * 220, 220 + Math.sin(a) * 220]); }
+rim.push([W, H]);
+function poly(g, pts, fill) { g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath(); if (fill) { g.fillStyle = fill; g.fill(); } }
+function art() {   // 台面平面圖
+  const c = document.createElement('canvas'); c.width = W * 2; c.height = H * 2;
+  const g = c.getContext('2d'); g.scale(2, 2);
+  const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#070d28'); bg.addColorStop(1, '#14255a');
+  g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  for (let i = 0; i < 220; i++) { g.fillStyle = `rgba(255,255,255,${.25 + Math.random() * .7})`; g.fillRect(Math.random() * W, Math.random() * H, 1.5, 1.5); }
+  const e = g.createRadialGradient(205, 760, 280, 205, 760, 420);
+  e.addColorStop(0, '#0d3b72'); e.addColorStop(.8, '#1f78c4'); e.addColorStop(.93, '#8fd8ff'); e.addColorStop(1, 'rgba(143,216,255,0)');
+  g.fillStyle = e; g.beginPath(); g.arc(205, 760, 420, 0, 7); g.fill();
+  g.strokeStyle = 'rgba(140,200,255,.35)'; g.setLineDash([6, 7]); g.lineWidth = 1.5;
+  for (const [rx, ry, a] of [[190, 70, -.2], [170, 100, .3], [120, 45, 0]]) { g.beginPath(); g.ellipse(205, 250, rx, ry, a, 0, 7); g.stroke(); }
+  g.setLineDash([]); g.textAlign = 'center'; g.fillStyle = 'rgba(200,225,255,.65)'; g.font = 'bold 22px system-ui';
+  g.fillText('ORBIT  INSERTION', 205, 84); g.font = '13px system-ui'; g.fillText('衛星入軌任務台', 205, 105);
+  g.fillStyle = '#070b1c'; g.fillRect(0, DIV_TOP, LANE_X, H - DIV_TOP);
+  return c;
+}
+const flat = art();
+function resize() {
+  const st = $('stage'), w = st.clientWidth, h = st.clientHeight; if (!w || !h) return;
+  VW = w; VH = h; DPR = Math.min(window.devicePixelRatio || 1, 2); cv.width = w * DPR; cv.height = h * DPR;
+  F = DIST; CX = CY = 0;
+  const pts = rim.flatMap(([x, y]) => [P(x, y, 24), P(x, y, -22)]);
+  const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+  const k = Math.min((w - 8) / (Math.max(...xs) - Math.min(...xs)), (h - 6) / (Math.max(...ys) - Math.min(...ys)));
+  F = DIST * k; CX = w / 2 - (Math.max(...xs) + Math.min(...xs)) / 2 * k; CY = h / 2 - (Math.max(...ys) + Math.min(...ys)) / 2 * k;
+  // 靜態部分先畫好
+  board = document.createElement('canvas'); board.width = cv.width; board.height = cv.height;
+  const g = board.getContext('2d'); g.scale(DPR, DPR);
+  for (let d = -22; d <= 0; d += 2) poly(g, rim.map(([x, y]) => P(x, y, d)), d < 0 ? '#18264a' : '#24365f');
+  g.save(); poly(g, rim.map(([x, y]) => P(x, y))); g.clip();
+  for (let y = 0; y < H; y += 3) {
+    const a = P(0, y), b = P(W, y), c = P(0, y + 3);
+    g.drawImage(flat, 0, y * 2, W * 2, 6, a[0], a[1], b[0] - a[0], c[1] - a[1] + .8);
+  }
+  g.restore();
+}
+function wall(x1, y1, x2, y2, h, side, top) {
+  const a = P(x1, y1), b = P(x2, y2), c = P(x2, y2, h), d = P(x1, y1, h);
+  poly(ctx, [a, b, c, d], side);
+  ctx.strokeStyle = top; ctx.lineWidth = Math.max(1.5, 4 * c[2]); ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(d[0], d[1]); ctx.lineTo(c[0], c[1]); ctx.stroke();
+}
+function shadow(x, y, r) { const p = P(x + 6, y + 5); ctx.fillStyle = 'rgba(0,0,0,.38)'; ctx.beginPath(); ctx.ellipse(p[0], p[1], r * p[2], r * p[2] * SE, 0, 0, 7); ctx.fill(); }
+function sphere(x, y, h, r, c1 = '#fff', c2 = '#c3d0ea', c3 = '#47568a') {
+  const p = P(x, y, h), R2 = r * p[2], g = ctx.createRadialGradient(p[0] - R2 * .35, p[1] - R2 * .4, R2 * .08, p[0], p[1], R2);
+  g.addColorStop(0, c1); g.addColorStop(.45, c2); g.addColorStop(1, c3);
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p[0], p[1], R2, 0, 7); ctx.fill();
+  return [p[0], p[1], R2];
+}
+function satellite(x, y) {
+  shadow(x, y, R);
+  const [px, py, r] = sphere(x, y, R + 3, R);
+  ctx.save(); ctx.translate(px, py); ctx.rotate(Math.sin(now / 12 + x / 30) * .5);
+  for (const s of [-1, 1]) {
+    ctx.fillStyle = '#c9d6ea'; ctx.fillRect(s < 0 ? -r * 1.5 : r * .9, -r * .08, r * .6, r * .16);
+    ctx.fillStyle = '#2f6be0'; ctx.fillRect(s < 0 ? -r * 2.3 : r * 1.4, -r * .5, r * .9, r);
+  }
+  ctx.restore();
+}
+function rocket(push) {
+  const x = 425, y = 546 + push * 8;
+  shadow(x, y, 9);
+  const a = P(x, y - 12, 8), b = P(x, y + 12, 8), r = 7 * b[2];
+  if (holding && !cancelled || cool > 6) { const f = P(x, y + 14 + (cool > 6 ? 18 : 4 + charge * 10) + Math.random() * 4, 8); poly(ctx, [[b[0] - r * .6, b[1]], f, [b[0] + r * .6, b[1]]], '#ffa53a'); }
+  poly(ctx, [[a[0] - r, a[1]], [a[0] + r, a[1]], [b[0] + r, b[1]], [b[0] - r, b[1]]], '#eef2f8');
+  const n = P(x, y - 24, 8); poly(ctx, [[a[0] - r, a[1]], n, [a[0] + r, a[1]]], '#e2553f');
+  for (const s of [-1, 1]) poly(ctx, [[b[0] + s * r, b[1] - r], [b[0] + s * r * 2, b[1] + 2], [b[0] + s * r, b[1]]], '#e2553f');
+}
+function burst(x, y, col, n) { for (let i = 0; i < n; i++) sparks.push({x, y, h: 10, vx: (Math.random() - .5) * 5, vy: (Math.random() - .5) * 5, vh: Math.random() * 6 + 2, life: 1, col}); }
+let popText = '', popLife = 0;
+function pop(t) { popText = t; popLife = 1.4; }
+
+function draw() {
+  if (!board) return;
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); ctx.drawImage(board, 0, 0); ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const waiting = !S.firstDone && !S.done;
+  for (let i = 0; i < 16; i++) {
+    const s = slot(i), on = S[s.color][s.n], red = s.color === 'red', x = i * SW;
+    const q = (a, b) => [P(x + a, DIV_TOP), P(x + SW - a, DIV_TOP), P(x + SW - a, H - b), P(x + a, H - b)];
+    // 亮燈＝整道實色；沒亮＝暗色
+    poly(ctx, q(2, 3), on ? (red ? '#e8415c' : '#17c08e') : (red ? '#2a1024' : '#0b2530'));
+    if (S.lucky.includes(i) && waiting) {   // 發射窗口只閃金框和星星，不蓋住燈色
+      poly(ctx, q(3, 5)); ctx.strokeStyle = `rgba(255,214,107,${.55 + .45 * Math.sin(now / 7)})`; ctx.lineWidth = 3; ctx.stroke();
+      const st = P(x + SW / 2, DIV_TOP - 34, 8 + Math.sin(now / 9) * 4);
+      ctx.fillStyle = '#ffd66b'; ctx.font = `${26 * st[2]}px system-ui`; ctx.textAlign = 'center'; ctx.fillText('★', st[0], st[1]);
+    }
+    const t = P(x + SW / 2, DIV_TOP - 13, 2), r = 11 * t[2];
+    ctx.fillStyle = on ? (red ? '#ff5570' : '#22d8a0') : '#18213f'; ctx.strokeStyle = red ? '#ff6b7d' : '#3fe0b0'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.ellipse(t[0], t[1], r, r, 0, 0, 7); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = on ? '#fff' : ctx.strokeStyle; ctx.font = `bold ${15 * t[2]}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(s.n + 1, t[0], t[1] + .5); ctx.textBaseline = 'alphabetic';
+  }
+  for (let i = 1; i < rim.length; i++) wall(...rim[i - 1], ...rim[i], 22, '#8a672a', '#f2c562');
+  for (const w of T.walls) wall(...w, w[1] >= DIV_TOP ? 13 : 16, '#5d6f96', '#dbe6fa');
+  T.pegs.forEach(([x, y], p) => {
+    shadow(x, y, 5);
+    const a = P(x, y), b = P(x, y, 13);
+    ctx.strokeStyle = '#8fa0c4'; ctx.lineWidth = 6 * a[2]; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+    if (glow[p] > .1) sphere(x, y, 15, 5 + glow[p] * 3, '#fff', '#ffc14d', '#b36a00'); else sphere(x, y, 15, 5, '#e9faff', '#6cc4f5', '#1d5f94');
+    glow[p] *= .9;
+  });
+  // 軌道裡的衛星（會往下滾到底）
+  for (const q of [...rolling].sort((a, b) => a.y - b.y)) { shadow(q.lane * SW + SW / 2, q.y, R); sphere(q.lane * SW + SW / 2, q.y, R, R); 
+    if (!q.done) { const p = P(q.lane * SW + SW / 2, q.y, R), r = R * p[2]; ctx.strokeStyle = '#47568a'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.ellipse(p[0], p[1], r * .9, r * .9 * Math.abs(Math.sin(q.y / 7)), 0, 0, 7); ctx.stroke(); } }
+  const push = holding && !cancelled ? charge : 0;
+  rocket(push);
+  if (!S.done && S.launched < BALLS && cool === 0) satellite(425, 522 + push * 12);
+  for (const b of flying) satellite(b.x, b.y);
+  for (const s of sparks) { const p = P(s.x, s.y, s.h), r = 4 * p[2]; ctx.globalAlpha = Math.max(0, s.life); ctx.fillStyle = s.col; ctx.fillRect(p[0] - r / 2, p[1] - r / 2, r, r); }
+  ctx.globalAlpha = 1;
+  if (popLife > 0) {
+    ctx.globalAlpha = Math.min(1, popLife * 2); ctx.font = '900 22px system-ui'; ctx.textAlign = 'center'; ctx.lineWidth = 5; ctx.strokeStyle = '#050915';
+    ctx.strokeText(popText, VW / 2, VH * .4); ctx.fillStyle = '#ffd66b'; ctx.fillText(popText, VW / 2, VH * .4); ctx.globalAlpha = 1;
+  }
+}
+
+// ---------- 主迴圈 ----------
+function collide(a, b) {
+  const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy);
+  if (!d || d >= R * 2 || a.x > LANE_X && a.vy < 0 || b.x > LANE_X && b.vy < 0) return;
+  const nx = dx / d, ny = dy / d, o = (R * 2 - d) / 2, v = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
+  a.x -= nx * o; a.y -= ny * o; b.x += nx * o; b.y += ny * o;
+  if (v < 0) { a.vx += v * nx * .9; a.vy += v * ny * .9; b.vx -= v * nx * .9; b.vy -= v * ny * .9; }
+}
+function tick() {
+  now++; if (cool) cool--;
+  if (holding && !cancelled) { charge += dir / 60; if (charge >= 1) { charge = 1; dir = -1; } else if (charge <= 0) { charge = 0; dir = 1; } }
+  $('power').style.width = (cancelled ? 0 : charge) * 100 + '%';
+  for (const b of [...flying]) {
+    const r = advance(b, CFG, T, i => glow[i] = 1);
+    if (r === -1) continue;
+    flying.splice(flying.indexOf(b), 1);
+    if (r >= 0) land(b, r);
+    else { S.launched--; if (b.first) { if (flying[0]) flying[0].first = true; else S.firstOut = false; } $('msg').textContent = '推力不足，衛星回到發射台（不扣）'; ui(); }
+  }
+  for (let i = 0; i < flying.length; i++) for (let j = i + 1; j < flying.length; j++) collide(flying[i], flying[j]);
+  for (const q of rolling) if (!q.done) {
+    const floor = 550 - q.k * 13;
+    q.vy += .12; q.y += q.vy;
+    if (q.y >= floor) { q.y = floor; if (q.vy > 1.4) q.vy *= -.3; else q.done = true; }
+  }
+  if (!S.done && S.landed === BALLS && rolling.every(q => q.done)) { endRound(); ui(); }
+  for (const s of sparks) { s.x += s.vx; s.y += s.vy; s.h += s.vh; s.vh -= .3; s.life -= .018; }
+  sparks = sparks.filter(s => s.life > 0);
+  if (popLife > 0) popLife -= 1 / 60;
+}
+let last = 0, acc = 0;
+function loop(t) { acc += Math.min(100, t - last); last = t; while (acc >= 1000 / 60) { tick(); acc -= 1000 / 60; } draw(); requestAnimationFrame(loop); }
+
+// ---------- 操作 ----------
+function press(y) {
+  if (!$('over').hidden || holding) return;
+  if (S.over) return newGame();
+  if (S.done) return newRound(S.round + 1, S.fuel - S.mult, S.total,
+    S.mode === 'stage' ? Math.min(3, Math.floor(Math.min(lit('red'), lit('green')) / 2)) : 0);
+  if (S.launched >= BALLS) return;
+  holding = true; cancelled = false; charge = 0; dir = 1; pressY = y;
+  $('msg').textContent = '手指往上滑再放開＝取消';
+}
+function setCancel(v) { cancelled = v; $('shoot').classList.toggle('cancel', v); if (v) $('shoot').textContent = '放開＝取消發射'; else ui(); }
+function release(abort) {
+  if (!holding) return;
+  holding = false;
+  if (abort || cancelled) $('msg').textContent = '已取消，可以重新蓄力';
+  else {
+    const b = newBall(CFG, charge);
+    b.first = !S.firstDone && !S.firstOut; if (b.first) S.firstOut = true; S.launched++; flying.push(b); cool = 16; $('msg').textContent = '';
+  }
+  charge = 0; setCancel(false);
+}
+for (const el of [$('shoot'), $('stage')]) el.addEventListener('pointerdown', e => { e.preventDefault(); press(e.clientY); });
+addEventListener('pointermove', e => { if (holding) { const v = pressY - e.clientY > 45; if (v !== cancelled) setCancel(v); } });
+addEventListener('pointerup', () => release(false)); addEventListener('pointercancel', () => release(true));
+addEventListener('contextmenu', e => { if (e.target.closest && e.target.closest('#stage,#shoot')) e.preventDefault(); });
+addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  if (e.code === 'Escape') release(true);
+  if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) press(0); }
+});
+addEventListener('keyup', e => { if (e.code === 'Space' && e.target.tagName !== 'INPUT') { e.preventDefault(); release(false); } });
+const bet = d => { if (S.launched || S.done) return; S.mult = Math.max(1, Math.min(S.fuel, S.mult + d)); ui(); };
+$('minus').onclick = () => bet(-1); $('plus').onclick = () => bet(1);
+$('modeBtn').onclick = e => {
+  e.target.blur(); release(true);
+  const busy = !S.over && (S.round > 1 || S.launched > 0);
+  if (busy) overlay(`切換到${mode === 'stage' ? '押注' : '闖關'}模式？`, '目前這局的分數不會記錄。', '切換', switchMode, true); else switchMode();
+};
+$('resetBtn').onclick = e => { e.target.blur(); release(true); overlay('要整局重來嗎？', '目前這局的分數不會記錄。', '重來', newGame, true); };
+$('rankBtn').onclick = e => { e.target.blur(); release(true); showRank(); };
+$('helpBtn').onclick = e => { e.target.blur(); release(true);
+  const common = `推進（紅）、通訊（綠）分開算：${Object.entries(PAYOUT).map(([n, v]) => `亮 ${n} 個 ${v} 分`).join('、')}。<br>同一軌道累積：${Object.entries(STACK).slice(0, 4).map(([n, v]) => `${n} 顆 ${v} 分`).join('、')}，更多更高。<br>第一顆命中金框發射窗口 +${LUCKY_BONUS}。<br>蓄力中往上滑再放開可取消（鍵盤按 Esc）。`;
+  if (S.mode === 'stage') return overlay('闖關模式', `每關發射 ${BALLS} 顆衛星，分數達到目標就進下一關，沒達到就結束。共 ${TARGETS.length} 關。<br>目標：${TARGETS.join('、')}。<br>過關時紅綠燈亮得多，下一關開局會多送燈（最多 3 個）。<br>排行先比過關數，再比總分。<br>${common}`, '知道了');
+  overlay('押注模式', `一局共 ${FUEL} 顆燃料珠，用完就結束。<br>每回合投入幾顆，該回合得分就 ×幾倍；第一顆衛星發射前都可以調整。<br>每回合發射 ${BALLS} 顆衛星，可以連續發射。<br>推進（紅）、通訊（綠）分開算：${Object.entries(PAYOUT).map(([n, v]) => `亮 ${n} 個 ${v} 分`).join('、')}。<br>同一軌道累積：${Object.entries(STACK).slice(0, 4).map(([n, v]) => `${n} 顆 ${v} 分`).join('、')}，更多更高。<br>第一顆命中金框發射窗口 +${LUCKY_BONUS}。<br>蓄力中往上滑再放開可取消（鍵盤按 Esc）。`, '知道了'); };
+window.claude?.hot?.snapshot(() => S);
+function start(d) {
+  resize();
+  if (d && d.v === 5) {
+    S = d; S.launched = S.landed; S.firstOut = S.firstDone = S.landed > 0;
+    S.count.forEach((n, i) => { for (let k = 0; k < n; k++) rolling.push({lane: i, k, y: 550 - k * 13, vy: 0, done: true}); });
+    ui();
+  } else newGame();
+  new ResizeObserver(resize).observe($('stage'));
+  requestAnimationFrame(t => { last = t; loop(t); });
+}
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data);
+</script>
+</body>
+</html>
