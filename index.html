@@ -116,6 +116,17 @@ header button{font-size:12px;padding:3px 8px;margin-left:3px;white-space:nowrap;
 .acct button{display:block;width:100%;margin-top:6px;padding:9px;border-radius:10px;border:1px solid #cfd8ea;background:#fff;color:#1f2430;font-weight:700}
 .acct button.t{border:0;background:none;color:#9be7ff;font-weight:400;padding:4px;margin-top:2px;text-decoration:underline}
 header button{padding:3px 7px;margin-left:2px}
+.coll .top .tabs button{white-space:nowrap;padding:6px 2px;font-size:14px}
+.dot{position:relative}.dot::after{content:'';position:absolute;right:-1px;top:-2px;width:9px;height:9px;border-radius:50%;background:#ff4d61;border:1.5px solid #050915}
+.signs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}
+.sg{position:relative;border:1.5px solid #2c4270;border-radius:12px;background:#0c1530;padding:7px 4px 9px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:4px}
+.sg small{font-size:12px;color:#a9bfe4}.sg svg{height:36px}.sg b{font-size:13px}
+.sg.big7{grid-column:span 2;border-color:#8a7430;background:linear-gradient(#33290f,#0f1020)}
+.sg.now{border-color:#ffd66b;box-shadow:0 0 14px #ffd66b66}
+.sg.ok svg,.sg.ok b,.sg.ok small{opacity:.35}
+.sg i{position:absolute;inset:0;margin:auto;width:52px;height:26px;line-height:22px;font-style:normal;font-size:13px;font-weight:700;color:#3fe0b0;border:2px solid #3fe0b0;border-radius:7px;background:#07132acc;transform:rotate(-12deg)}
+.sg.just i{animation:stamp .5s cubic-bezier(.3,1.6,.5,1)}
+@keyframes stamp{0%{transform:rotate(20deg) scale(3);opacity:0}100%{transform:rotate(-12deg) scale(1);opacity:1}}
 </style>
 <header><h1>衛星入軌</h1><span><button id="modeBtn"></button><button id="resetBtn">重來</button><button id="collBtn">收集</button><button id="rankBtn">排行</button><button id="helpBtn">規則</button></span></header>
 <div class="sys r" id="red"></div>
@@ -127,7 +138,7 @@ header button{padding:3px 7px;margin-left:2px}
 <div class="betrow"><button id="minus" aria-label="少投一顆">−</button><div id="mult"></div><button id="plus" aria-label="多投一顆">＋</button></div>
 <button id="shoot"></button>
 </main>
-<div class="coll" id="coll" hidden><div class="in"><div class="top"><div class="tabs"><button id="tabG">扭蛋機</button><button id="tabB">收集冊</button></div><button class="x" id="collX" aria-label="關閉">✕</button></div><div id="collBody"></div></div></div>
+<div class="coll" id="coll" hidden><div class="in"><div class="top"><div class="tabs"><button id="tabG">扭蛋機</button><button id="tabB">收集冊</button><button id="tabS">簽到</button></div><button class="x" id="collX" aria-label="關閉">✕</button></div><div id="collBody"></div></div></div>
 <div class="over" id="over" hidden><div class="card"><h2 id="ovTitle"></h2><div id="ovBody"></div><button class="main" id="ovBtn"></button><button class="sub" id="ovAlt">取消</button></div></div>
 <script src="firebase-config.js"></script>
 <script>
@@ -425,16 +436,20 @@ const BY_ID = new Map(CARDS.map(c => [c.id, c]));
 const COLL = id => 'collections/' + id;
 const TEST = /[?&]test\b/.test(location.search);          // 試抽模式：不讀也不寫存檔
 // pts 累積分數、sp 已花掉的分數、own 每款數量、ud 已換券的重複數、n 新星機抽過幾次。花費另外記，之後改價格才不會影響已經抽過的
-const fresh = () => ({pts: 0, sp: 0, own: {}, ud: 0, n: 0});
+// tg／tu 送的代幣拿到／用掉幾枚，ci 最後簽到 {d 日期, s 連續第幾天}
+const fresh = () => ({pts: 0, sp: 0, own: {}, ud: 0, n: 0, tg: 0, tu: 0, ci: null});
+const SIGN = [{p: 50}, {p: 80}, {p: 120}, {p: 150}, {p: 200}, {t: 1}, {t: 2}];   // 連續簽到 7 天的禮物：p 積分、t 代幣
+const goodCi = c => c && /^\d{4}-\d\d-\d\d$/.test(c.d) && c.s >= 1 && c.s <= SIGN.length ? {d: c.d, s: Math.floor(c.s)} : null;
+const lastCi = (a, b) => !a || !b ? a || b : a.d === b.d ? (a.s >= b.s ? a : b) : a.d > b.d ? a : b;
 const num = v => Number.isFinite(+v) && +v > 0 ? Math.floor(+v) : 0;
 const clean = c => {   // 不認得的款式也要留著：舊版網頁遇到新款式時，才不會把它刪掉
   const o = fresh(); if (!c) return o;
   o.pts = num(c.pts); o.n = num(c.n); for (const k in c.own || {}) if (num(c.own[k])) o.own[k] = num(c.own[k]);
-  o.sp = c.sp == null ? Math.max(0, sum(Object.values(o.own)) - o.n) * 500 : num(c.sp); o.ud = c.ud == null ? o.n * 10 : num(c.ud);
+  o.sp = c.sp == null ? Math.max(0, sum(Object.values(o.own)) - o.n) * 500 : num(c.sp); o.ud = c.ud == null ? o.n * 10 : num(c.ud); o.tg = num(c.tg); o.tu = num(c.tu); o.ci = goodCi(c.ci);
   return o;
 };
-const add = (a, b) => { const o = {pts: a.pts + b.pts, sp: a.sp + b.sp, own: {...a.own}, ud: a.ud + b.ud, n: a.n + b.n}; for (const k in b.own) o.own[k] = (o.own[k] || 0) + b.own[k]; return o; };
-const empty = c => !c.pts && !c.n && !Object.keys(c.own).length;
+const add = (a, b) => { const o = {pts: a.pts + b.pts, sp: a.sp + b.sp, own: {...a.own}, ud: a.ud + b.ud, n: a.n + b.n, tg: a.tg + b.tg, tu: a.tu + b.tu, ci: lastCi(a.ci, b.ci)}; for (const k in b.own) o.own[k] = (o.own[k] || 0) + b.own[k]; return o; };
+const empty = c => !c.pts && !c.n && !c.tg && !c.ci && !Object.keys(c.own).length;
 const uuid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 // base＝雲端已確認的部分；pend＝這台裝置還沒上傳的增加量。兩者相加才是目前的收藏，多台裝置才不會互相蓋掉
 let store = (() => { const s = TEST ? null : read('orbit-coll', null) || null; return {who: s?.who || null, google: !!s?.google, base: clean(s?.base), pend: clean(s?.pend), pid: s?.pid || uuid(), sent: s?.sent || null}; })();
@@ -443,7 +458,7 @@ const keep = () => { if (!TEST) write('orbit-coll', store); };
 const wallet = () => {
   const c = add(add(store.base, store.sent ? clean(store.sent.d) : fresh()), store.pend), v = Object.values(c.own);
   const got = CARDS.filter(x => c.own[x.id]).length, left = Math.max(0, c.pts - c.sp), dup = Math.max(0, sum(v) - v.length - c.ud);
-  return {c, got, dup, tokens: Math.floor(left / TOKEN_PTS), toNext: left % TOKEN_PTS, tickets: Math.floor(dup / DUP_PER_TICKET), dupNext: dup % DUP_PER_TICKET};
+  return {c, got, dup, gift: Math.max(0, c.tg - c.tu), tokens: Math.floor(left / TOKEN_PTS) + Math.max(0, c.tg - c.tu), toNext: left % TOKEN_PTS, tickets: Math.floor(dup / DUP_PER_TICKET), dupNext: dup % DUP_PER_TICKET};
 };
 function earn(p) { if (p > 0) { const was = wallet().tokens; store.pend.pts += p; keep(); purse(); if (wallet().tokens > was) setTimeout(() => pop('獲得扭蛋代幣！'), 1100); collSync(); } }
 let cloudOK = null, cq = Promise.resolve();
@@ -476,19 +491,20 @@ function roll(isNew) {
   let x = Math.random() * sum(tiers.map(r => RAR[r][1])), t = tiers[0];
   for (const r of tiers) { t = r; x -= RAR[r][1]; if (x < 0) break; }
   const list = pool.filter(c => c.r === t), card = list[Math.floor(Math.random() * list.length)];
-  store.pend.own[card.id] = (store.pend.own[card.id] || 0) + 1; if (isNew) { store.pend.n++; store.pend.ud += DUP_PER_TICKET; } else store.pend.sp += TOKEN_PTS;
+  store.pend.own[card.id] = (store.pend.own[card.id] || 0) + 1; if (isNew) { store.pend.n++; store.pend.ud += DUP_PER_TICKET; } else if (w.gift) store.pend.tu++; else store.pend.sp += TOKEN_PTS;   // 先用送的代幣
   keep(); purse(); collSync(); return {card, first: !w.c.own[card.id]};
 }
-function purse() { const w = wallet(); $('tokN').textContent = w.tokens; $('tokP').textContent = `代幣　${w.toNext}/${TOKEN_PTS} 分`; if (!$('collBody').querySelector('.play')) $('tabB').textContent = `收集冊 ${w.got}/${CARDS.length}`; }
+function purse() { const w = wallet(); signDot(); $('tokN').textContent = w.tokens; $('tokP').textContent = `代幣　${w.toNext}/${TOKEN_PTS} 分`; if (!$('collBody').querySelector('.play')) $('tabB').textContent = `收集冊 ${w.got}/${CARDS.length}`; }
 const machine = gold => { const p = gold ? ['#ffd66b', '#fff1bf', '#f0a53c', '#c79bff'] : ['#ff6b7d', '#3fe0b0', '#4fc3ff', '#ffd66b'];
   const b = [[38, 58], [56, 64], [74, 60], [90, 54], [46, 44], [66, 46], [83, 40], [56, 30], [74, 28]];
   return `<svg viewBox="0 0 128 132" aria-hidden="true"><circle cx="64" cy="44" r="40" fill="#0b1734" stroke="#9fc4f2" stroke-width="3"/>${b.map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="9" fill="${p[i % 4]}"/><path d="M${x - 9} ${y}a9 9 0 0 0 18 0z" fill="#f4f8ff"/>`).join('')}<path d="M36 26a34 34 0 0 1 20-14" stroke="#fff" stroke-opacity=".6" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M28 80h72l8 46H20z" fill="${gold ? '#b57a1f' : '#2f6fb8'}"/><circle cx="50" cy="102" r="11" fill="#e8f1ff"/><rect x="41" y="99" width="18" height="6" rx="3" fill="#6b7fa6"/><rect x="72" y="94" width="24" height="20" rx="5" fill="#0b1734"/></svg>`; };
 let tab = 'gacha', kind = 'all';
-function openColl(t) { if (t) tab = t; $('coll').hidden = false; drawColl(); collSync().then(() => { if (!$('coll').hidden && !$('collBody').querySelector('.show,.play')) drawColl(); }); }
+function openColl(t) { if (t) tab = t; else if (signState().next) tab = 'sign'; else if (tab === 'sign') tab = 'gacha'; $('coll').hidden = false; drawColl(); collSync().then(() => { if (!$('coll').hidden && !$('collBody').querySelector('.show,.play,.just')) drawColl(); }); }
 function drawColl() {
   const w = wallet(), body = $('collBody'); $('coll').scrollTop = 0;
-  $('tabG').className = tab === 'gacha' ? 'on' : ''; $('tabB').className = tab === 'book' ? 'on' : ''; $('tabB').textContent = `收集冊 ${w.got}/${CARDS.length}`;
-  if (tab === 'gacha') {
+  $('tabG').className = tab === 'gacha' ? 'on' : ''; $('tabB').className = tab === 'book' ? 'on' : ''; $('tabS').className = tab === 'sign' ? 'on' : ''; $('tabB').textContent = `收集冊 ${w.got}/${CARDS.length}`;
+  if (tab === 'sign') drawSign(body);
+  else if (tab === 'gacha') {
     const full = w.got === CARDS.length;
     body.innerHTML = `${TEST ? '<p class="fine">試抽模式：結果不會存檔。</p>' : ''}<div class="purse"><div><b>${w.tokens}</b>枚代幣<u><i style="width:${w.toNext / TOKEN_PTS * 100}%"></i></u>再 ${TOKEN_PTS - w.toNext} 分得 1 枚</div><div><b>${w.tickets}</b>張新星券<u><i style="width:${w.dupNext / DUP_PER_TICKET * 100}%"></i></u>重複 ${w.dupNext}/${DUP_PER_TICKET}</div></div>
 <div class="gm"><div class="mach">${machine(false)}<h3>一般扭蛋機</h3><p>可能抽到重複的</p><button class="go" id="goA" ${w.tokens ? '' : 'disabled'}>1 枚代幣</button></div><div class="mach new">${machine(true)}<h3>新星扭蛋機</h3><p>${full ? '全部收齊了！' : '保證是還沒有的'}</p><button class="go" id="goB" ${w.tickets && !full ? '' : 'disabled'}>1 張新星券</button></div></div>
@@ -503,7 +519,7 @@ function drawColl() {
     body.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { kind = b.dataset.k; drawColl(); });
     body.querySelectorAll('[data-id]').forEach(b => b.onclick = () => detailCard(BY_ID.get(b.dataset.id)));
   }
-  const a = document.createElement('div'); a.className = 'acct'; body.appendChild(a); account(a);
+  addAccount(body);
 }
 function detailCard(c, head = '', again) {
   const n = wallet().c.own[c.id] || 0, rocket = c.k === 'r';
@@ -569,6 +585,42 @@ async function reveal(r, isNew) {
   if (!live()) return;
   finish();
   $('collBody').querySelector('.show')?.animate([{opacity: 0, transform: 'scale(.6) rotateY(80deg)'}, {opacity: 1, transform: 'none'}], {duration: 480, easing: 'cubic-bezier(.2,1.2,.4,1)'});
+}
+// ---------- 每日簽到 ----------
+let skew = 0, testDays = 0;                               // 用伺服器時間，避免手機日期被調來調去
+const clock = (async () => {
+  try { const c = new AbortController(); setTimeout(() => c.abort(), 4000); const d = Date.parse((await fetch(location.href, {method: 'HEAD', cache: 'no-store', signal: c.signal})).headers.get('date')); if (d) skew = d - Date.now(); } catch {}
+})();
+const dayStr = (add = 0) => new Date(Date.now() + skew + (8 + 24 * (add + testDays)) * 3600e3).toISOString().substring(0, 10);   // 以台灣時間換日
+function signState() {
+  const ci = wallet().c.ci, today = dayStr();
+  if (ci && ci.d >= today) return {done: ci.s, next: 0};
+  const go = ci && ci.d === dayStr(-1) && ci.s < SIGN.length ? ci.s : 0;    // 昨天有簽才接下去；簽滿 7 天重新開始
+  return {done: go, next: go + 1};
+}
+function signDot() { const on = signState().next > 0; for (const id of ['collBtn', 'tabS']) $(id).classList.toggle('dot', on); }
+const giftText = g => g.p ? `${g.p} 積分` : `${g.t} 枚代幣`;
+const giftIcon = g => g.p ? '<svg viewBox="0 0 40 40"><path d="M20 4l4.900 10.300 11.300 1.500-8.300 7.800 2.100 11.200L20 29.300l-10 5.500 2.100-11.200-8.300-7.800 11.300-1.500z" fill="#4fc3ff"/></svg>' : `<svg viewBox="0 0 ${g.t > 1 ? 58 : 40} 40">${g.t > 1 ? '<circle cx="38" cy="20" r="16" fill="#c98a1f" stroke="#fff1bf" stroke-width="2"/>' : ''}<circle cx="20" cy="20" r="16" fill="#ffd66b" stroke="#fff1bf" stroke-width="2"/><path d="M20 10l3 6.300 6.900.9-5.100 4.800 1.300 6.900L20 25.500l-6.100 3.400 1.300-6.900-5.100-4.800 6.900-.9z" fill="#7a4d00"/></svg>`;
+function drawSign(body, just = 0) {
+  const st = signState();
+  body.innerHTML = `<div class="signs">${SIGN.map((g, i) => { const n = i + 1, ok = n <= st.done; return `<div class="sg${ok ? ' ok' : ''}${n === st.next ? ' now' : ''}${n === just ? ' just' : ''}${i === SIGN.length - 1 ? ' big7' : ''}"><small>第 ${n} 天</small>${giftIcon(g)}<b>${giftText(g)}</b>${ok ? '<i>已領</i>' : ''}</div>`; }).join('')}</div>
+<p class="won" id="signMsg">${just ? `簽到成功！獲得 ${giftText(SIGN[just - 1])}` : st.next ? `今天可以領 ${giftText(SIGN[st.next - 1])}` : '今天簽過了，明天再來'}</p>
+<button class="go" id="signGo" ${st.next ? '' : 'disabled'}>${st.next ? '簽到領取' : '今日已簽到'}</button>${TEST && !st.next ? '<button class="skip" id="nextDay" style="display:block;margin:4px auto 0">試玩：跳到隔天</button>' : ''}
+<p class="fine">每天台灣時間 00:00 換日。中間漏掉一天，或簽滿 ${SIGN.length} 天後，會從第 1 天重新開始。積分每 ${TOKEN_PTS} 分換 1 枚代幣，不會算進排行。</p>`;
+  $('signGo').onclick = async () => {
+    $('signGo').disabled = true; await clock; await collSync();             // 先看別台裝置今天是不是簽過了
+    const now = signState(); if (!now.next) { if (tab === 'sign') drawColl(); return; }
+    const g = SIGN[now.next - 1]; store.pend.pts += g.p || 0; store.pend.tg += g.t || 0; store.pend.ci = {d: dayStr(), s: now.next};
+    keep(); purse(); collSync(); if (tab === 'sign') { drawSign(body, now.next); addAccount(body); }
+  };
+  if ($('nextDay')) $('nextDay').onclick = () => { testDays++; purse(); drawColl(); };
+}
+const addAccount = body => { const a = document.createElement('div'); a.className = 'acct'; body.appendChild(a); account(a); };
+async function signPrompt() {   // 每天第一次打開遊戲時跳出來一次；已經開始玩就不打擾，只亮紅點
+  await clock; await collSync(); purse();
+  const today = dayStr();
+  if (!signState().next || read('orbit-sign-seen', '') === today || S.round > 1 || S.launched || holding || !$('over').hidden || !$('coll').hidden) return;
+  if (!TEST) write('orbit-sign-seen', today); openColl('sign');
 }
 function detachColl() {   // 換帳號前：把這台的收藏全部改成「還沒上傳」，登入後再併進新帳號
   store.pend = add(add(store.base, store.sent ? clean(store.sent.d) : fresh()), store.pend); store.base = fresh(); store.sent = null; store.who = null; store.google = false; keep();
@@ -789,20 +841,20 @@ $('rankBtn').onclick = e => { e.target.blur(); release(true); showRank(); };
 $('collBtn').onclick = e => { e.target.blur(); release(true); openColl(); };
 $('tokBox').onclick = () => { $('tokBox').blur(); release(true); openColl('gacha'); };
 $('collX').onclick = () => { $('coll').hidden = true; };
-$('tabG').onclick = () => { tab = 'gacha'; drawColl(); }; $('tabB').onclick = () => { tab = 'book'; drawColl(); };
+$('tabG').onclick = () => { tab = 'gacha'; drawColl(); }; $('tabB').onclick = () => { tab = 'book'; drawColl(); }; $('tabS').onclick = () => { tab = 'sign'; drawColl(); };
 $('helpBtn').onclick = e => { e.target.blur(); release(true);
   const common = `只算亮比較多的顏色：${Object.entries(PAYOUT).map(([n, v]) => `亮 ${n} 個 ${v} 分`).join('、')}。<br>16 個燈全亮再加 ${FULL_BONUS}。<br>同一軌道累積：${Object.entries(STACK).slice(0, 3).map(([n, v]) => `${n} 顆 ${v} 分`).join('、')}，更多更高。<br>第一顆進洞的衛星落在金框 +${LUCKY_BONUS}。<br>得到的分數每 ${TOKEN_PTS} 分換 1 枚扭蛋代幣。<br>蓄力中往上滑再放開可取消（鍵盤按 Esc）。`;
   if (S.mode === 'stage') return overlay('闖關模式', `每關發射 ${BALLS} 顆衛星，分數達到目標就進下一關，沒達到就結束。共 ${TARGETS.length} 關。<br>目標：${TARGETS.join('、')}。<br>過關時紅綠燈亮得多，下一關開局會多送燈（最多 3 個）。<br>排行先比過關數，再比總分。<br>${common}`, '知道了');
   overlay('押注模式', `一局共 ${FUEL} 顆燃料珠，用完就結束。<br>每回合投入 1～${MAX_BET} 顆，投幾顆得分就 ×幾倍；第一顆衛星發射前都可以調整。<br>每回合發射 ${BALLS} 顆衛星，可以連續發射。<br>只算亮比較多的顏色：${Object.entries(PAYOUT).map(([n, v]) => `亮 ${n} 個 ${v} 分`).join('、')}。<br>16 個燈全亮再加 ${FULL_BONUS}。<br>同一軌道累積：${Object.entries(STACK).slice(0, 3).map(([n, v]) => `${n} 顆 ${v} 分`).join('、')}，更多更高。<br>第一顆進洞的衛星落在金框 +${LUCKY_BONUS}。<br>得到的分數每 ${TOKEN_PTS} 分換 1 枚扭蛋代幣。<br>蓄力中往上滑再放開可取消（鍵盤按 Esc）。`, '知道了'); };
 window.claude?.hot?.snapshot(() => S);
 function start(d) {
-  resize(); purse(); collSync(); sync();
+  resize(); purse(); sync();
   if (d && d.v === 5) {
     S = d; S.launched = S.landed; S.firstOut = S.firstDone = S.landed > 0;
     S.count.forEach((n, i) => { for (let k = 0; k < n; k++) rolling.push({lane: i, k, y: 550 - k * 13, vy: 0, done: true}); });
     ui();
   } else newGame();
-  new ResizeObserver(resize).observe($('stage'));
+  new ResizeObserver(resize).observe($('stage')); signPrompt();
   requestAnimationFrame(t => { last = t; loop(t); });
 }
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data);
