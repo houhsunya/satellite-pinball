@@ -1,5 +1,5 @@
-// 到 Firebase 主控台 → 專案設定 → 你的應用程式（網頁），
-// 把 firebaseConfig 大括號裡的內容貼到下面的大括號裡。
+// Firebase 主控台 → 專案設定 → 你的應用程式，
+// firebaseConfig內容。
 
 window.FIREBASE_CONFIG = {
   apiKey: "AIzaSyBSvKfyr8mEHwP9pudt6ycUeJTrOmgKb5A",
