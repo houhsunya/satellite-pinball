@@ -443,10 +443,12 @@ function when(r) {   // 紀錄的 id 就是結束當下的時間戳，舊紀錄�
   const d = new Date(r.id), z = n => String(n).padStart(2, '0');
   return `${d.getFullYear()}/${z(d.getMonth() + 1)}/${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}`;
 }
+let rankAgain = () => {};
 function showRank(mine, view = mode, span = 'week') {
+  rankAgain = () => showRank(mine, view, span);
   const week = span === 'week', weekOwn = f => { const w = read('orbit-week', null); return w && w.k === weekNo() ? w[f] || [] : []; };
   const stage = view === 'stage', field = stage ? 'stages' : 'records', key = stage ? 'orbit-rank-stage3' : 'orbit-rank4';
-  overlay('任務排行榜', `<label>名字<input id="nameIn" maxlength="10" placeholder="輸入你的名字"></label><div class="tabs"><button id="tabBet">押注模式</button><button id="tabStage">闖關模式</button></div><div class="tabs"><button id="spWeek">本週</button><button id="spAll">歷史最高</button></div><div class="hi"><b>今日單局高分獎（${view === 'stage' ? '闖關' : '押注'}）</b>${hiStatus(view)}</div><table id="tbl"></table><small id="note">讀取中…</small><div class="acct" id="rankAcct"></div>`, '完成');
+  overlay('任務排行榜', `<label>名字<input id="nameIn" maxlength="10" placeholder="輸入你的名字"></label><div class="tabs"><button id="tabBet">押注模式</button><button id="tabStage">闖關模式</button></div><div class="tabs"><button id="spWeek">本週</button><button id="spAll">歷史最高</button></div><div class="hi"><b>今日單局高分獎（${view === 'stage' ? '闖關' : '押注'}）${dayStr().slice(5).replace('-', '/')}，每天 00:00 重新計算</b>${hiStatus(view)}</div><table id="tbl"></table><small id="note">讀取中…</small><div class="acct" id="rankAcct"></div>`, '完成');
   account($('rankAcct'));
   const input = $('nameIn'), t = $('tbl'), note = $('note'); input.value = name;
   let others = [];
@@ -691,9 +693,15 @@ function pickAvatar() {
 
 // ---------- 每日簽到 ----------
 let skew = 0, testDays = 0;                               // 用伺服器時間，避免手機日期被調來調去
-const clock = (async () => {
-  try { const c = new AbortController(); setTimeout(() => c.abort(), 4000); const d = Date.parse((await fetch(location.href, {method: 'HEAD', cache: 'no-store', signal: c.signal})).headers.get('date')); if (d) skew = d - Date.now(); } catch {}
-})();
+async function setClock() {
+  try {
+    const c = new AbortController(); setTimeout(() => c.abort(), 4000);
+    const t = Date.now(), r = await fetch(location.href, {method: 'HEAD', cache: 'no-store', signal: c.signal}), now = Date.now(), d = Date.parse(r.headers.get('date'));
+    if (!d || now - t > 6000 || +r.headers.get('age') > 3600) return;      // 中途手機休眠過、或回應是舊的：這次不算
+    skew = Math.abs(d - now) < 6e5 ? 0 : d - now;                          // 差不到 10 分鐘就直接用手機時間
+  } catch {}
+}
+let clock = setClock();
 const dayStr = (add = 0) => new Date(Date.now() + skew + (8 + 24 * (add + testDays)) * 3600e3).toISOString().substring(0, 10);   // 以台灣時間換日
 function signState() {
   const ci = wallet().c.ci, today = dayStr();
@@ -720,7 +728,7 @@ function drawSign(body, just = 0) {
 }
 const addAccount = body => { const a = document.createElement('div'); a.className = 'acct'; body.appendChild(a); account(a); };
 async function signPrompt() {   // 每天第一次打開遊戲時跳出來一次；已經開始玩就不打擾，只亮紅點
-  await clock; await collSync(); purse();
+  await clock; dayNow = dayStr(); await collSync(); purse();
   const today = dayStr();
   if (!signState().next || read('orbit-sign-seen', '') === today || S.round > 1 || S.launched || holding || !$('over').hidden || !$('coll').hidden) return;
   if (!TEST) write('orbit-sign-seen', today); openColl('sign');
@@ -742,6 +750,16 @@ async function weeklyPrize() {   // 新的一週第一次打開時，看自己�
     if (won.length) overlay('上週第一名！', `恭喜拿下<b>${won.join('、')}</b>的每週第一名，獲得 <b>${won.length * WEEK_TOK}</b> 枚代幣。`, '收下');
   } catch (e) { console.warn('week', e); }
 }
+// 頁面一直開著跨過半夜，或手機休眠後回來：重新對時，換日就更新畫面
+let dayNow = '';
+function dayCheck() {
+  const d = dayStr(); if (!dayNow) dayNow = d; if (d === dayNow) return; dayNow = d;
+  purse(); if (!$('over').hidden && $('rankAcct')) rankAgain();
+  if (!$('coll').hidden && tab === 'sign') drawColl();
+  signPrompt().then(weeklyPrize);
+}
+setInterval(dayCheck, 20000);
+document.addEventListener('visibilitychange', async () => { if (document.hidden) return; clock = setClock(); await clock; dayCheck(); });
 function detachColl() {   // 換帳號前：把這台的收藏全部改成「還沒上傳」，登入後再併進新帳號
   store.pend = add(add(store.base, store.sent ? clean(store.sent.d) : fresh()), store.pend); store.base = fresh(); store.sent = null; store.who = null; store.google = false; keep();
 }
