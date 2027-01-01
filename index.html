@@ -70,7 +70,7 @@ main{position:relative}
 #avatar,.av{display:grid;place-items:center;font-style:normal;font-weight:800;color:#9be7ff;background-color:#14244a}#avatar{width:100%;height:100%;font-size:18px}
 .av{display:inline-grid;width:24px;height:24px;border-radius:50%;font-size:12px;vertical-align:middle;margin-right:5px}
 .hi{display:flex;flex-wrap:wrap;gap:4px 6px;margin-top:8px;font-size:12px}.hi b{width:100%;color:#9be7ff}.hi span{border:1px solid #46649a;border-radius:9px;padding:0 7px}.hi .ok{background:#17c08e;border-color:#17c08e;color:#03251b;font-weight:700}
-.game{margin-bottom:10px;padding:8px 10px;border:1px solid #8a7430;border-radius:12px;background:#1c1a14;text-align:center;line-height:1.5}.game[hidden]{display:none}.game b{display:block;font-size:17px;color:#ffd66b}.game small{font-size:12px;color:#cfe2ff}
+.game{margin-bottom:10px;padding:8px 10px;border:1px solid #8a7430;border-radius:12px;background:#1c1a14;text-align:center;line-height:1.5}.game[hidden]{display:none}.game b{display:block;font-size:17px;color:#ffd66b}.game small{font-size:12px;color:#cfe2ff}.card tr.now{background:#8a743066;color:#ffe9a3}.card tr.now em{margin-left:5px;padding:0 5px;border-radius:7px;background:#ffd66b;color:#1c1a14;font-size:11px;font-style:normal;white-space:nowrap}
 .dress{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.dress button{padding:9px 4px;border-radius:10px;border:1px solid #3fa7c9;background:#0f1a33;color:#cfe2ff;font-size:13px}.dress .on{background:#1d4a5e;border-color:#9be7ff;color:#fff}
 .pk b{display:block;margin:6px 0;color:#9be7ff}.pk div{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}.pk small{color:#90a7d0}
 .pk button{aspect-ratio:1;border-radius:50%;border:2px solid #2c4270;padding:0;background-color:#14244a;background-origin:border-box}.pk .on{border-color:#ffd66b;box-shadow:0 0 0 2px #ffd66b}
@@ -456,14 +456,15 @@ function showRank(mine, view = mode, span = 'week') {   // mine：剛玩完的�
   const input = $('nameIn'), t = $('tbl'), note = $('note'); input.value = name;
   let others = [], got = 'wait';   // got：共用排行讀到了沒（wait／ok／fail），沒讀到就不顯示名次，免得顯示錯的
   const box = $('gameBox');
-  const showGame = own => {   // 這一局排第幾名：跟其他玩家的最高分比，不算自己以前的紀錄
-    if (!mine || mine.mode !== view) return;
-    const cmp = stage ? byStage : byScore, label = week ? '本週' : '歷史', say = r => (stage ? `過 ${Number(r.level) || 0} 關、` : '') + `${Number(r.score) || 0} 分`;
-    const rivals = others.filter(r => !r.me), top = [...own, ...others.filter(r => r.me)].sort(cmp)[0];
+  const now = mine && mine.mode === view ? mine : null;   // 這一局只暫時排進畫面上的表，不存檔；關掉排行就不見，只留最高紀錄
+  const showGame = list => {
+    if (!now) return;
+    const label = week ? '本週' : '歷史', say = r => (stage ? `過 ${Number(r.level) || 0} 關、` : '') + `${Number(r.score) || 0} 分`;
+    const top = list.find(r => r.me);
     box.hidden = false;
-    box.children[0].textContent = `這局 ${say(mine)}` + (got === 'ok' ? `，${label}第 ${rivals.filter(r => cmp(r, mine) < 0).length + 1} 名` : '');
-    box.children[1].textContent = got === 'wait' ? '名次計算中…' : got === 'fail' ? '連不到共用排行，暫時看不到名次。' : `共 ${new Set(rivals.map(r => r.who)).size + 1} 人。`
-      + (!top || top.id === mine.id ? `刷新自己的${label}最佳紀錄！` : `自己的${label}最佳是 ${say(top)}`);
+    box.children[0].textContent = `這局 ${say(now)}` + (got === 'ok' ? `，${label}第 ${list.findIndex(r => r.me && r.id === now.id) + 1} 名` : '');
+    box.children[1].textContent = got === 'wait' ? '名次計算中…' : got === 'fail' ? '連不到共用排行，暫時看不到名次。'
+      : top.id === now.id ? `刷新自己的${label}最佳紀錄！` : `沒有超過自己的${label}最佳 ${say(top)}，關閉後只保留最佳紀錄`;
   };
   $(stage ? 'tabStage' : 'tabBet').className = 'on';
   $(week ? 'spWeek' : 'spAll').className = 'on';
@@ -471,14 +472,16 @@ function showRank(mine, view = mode, span = 'week') {   // mine：剛玩完的�
   $('spWeek').onclick = () => showRank(mine, view, 'week'); $('spAll').onclick = () => showRank(mine, view, 'all');
   const render = () => {
     const local = week ? weekOwn(field) : read(key, []), mineRows = local.map(r => ({...r, me: true}));
-    showGame(local);
-    const rows = [...new Map([...others, ...mineRows].map(r => [(r.me ? 'me' : r.who) + ':' + r.id, r])).values()].sort(stage ? byStage : byScore).filter((r, i, a) => !(ONE || week) || !r.me || a.findIndex(x => x.me) === i).slice(0, 20);
+    const list = [...new Map([...(now ? [{...now, me: true}] : []), ...others, ...mineRows].map(r => [(r.me ? 'me' : r.who) + ':' + r.id, r])).values()].sort(stage ? byStage : byScore).filter((r, i, a) => !(ONE || week) || !r.me || a.findIndex(x => x.me) === i || (now && r.id === now.id));
+    const rows = list.map((r, i) => ({...r, no: i + 1})).filter(r => r.no <= 20 || (now && r.me && r.id === now.id));   // 這一局排在 20 名外也要看得到
+    showGame(list);
     t.textContent = '';
     if (!rows.length) { t.insertRow().insertCell().textContent = '還沒有紀錄，先玩一局吧。'; return; }
     const head = t.insertRow(); for (const h of ['#', '名字', ...(stage ? ['過關'] : []), '總分', '時間']) head.appendChild(document.createElement('th')).textContent = h;
-    rows.forEach((r, i) => { const tr = t.insertRow(); if (r.me) tr.className = 'me';
-      for (const v of [i + 1, (r.me ? name : String(r.name || '').slice(0, 10)) || '未命名', ...(stage ? [Number(r.level) || 0] : []), Number(r.score) || 0, when(r)]) tr.insertCell().textContent = v;
+    rows.forEach((r, i) => { const tr = t.insertRow(); const cur = now && r.me && r.id === now.id; if (r.me) tr.className = cur ? 'me now' : 'me';
+      for (const v of [r.no, (r.me ? name : String(r.name || '').slice(0, 10)) || '未命名', ...(stage ? [Number(r.level) || 0] : []), Number(r.score) || 0, when(r)]) tr.insertCell().textContent = v;
       const av = document.createElement('i'), id = r.me ? cosNow().av : r.avatar; av.className = 'av'; av.style.cssText = avatarStyle(id); tr.cells[1].prepend(av);
+      if (cur) tr.cells[1].appendChild(document.createElement('em')).textContent = '這局';
       if (week && !i) tr.cells[0].textContent = '👑'; });
   };
   const save = async () => { const ok = await sync(); if (!ok) note.textContent = '無法上傳成績，可能沒有寫入權限。紀錄仍保存在這台裝置。'; return ok; };
